@@ -27,11 +27,17 @@ const errors = await p.evaluate(() => {
   walk(0, -0.05, 105);
   if (player.z < 19 || player.z > 19.4)
     throw Error("Front door should stop movement");
-  const stair = { x: 1.57, z: 9.3, floor: 0 };
-  for (let j = 0; j < 105; j++) advance(stair, 0, 0.05, v.free);
-  if (stair.floor !== 1 || stair.z < 14.4) throw Error("Stair ascent failed");
-  for (let j = 0; j < 105; j++) advance(stair, 0, -0.05, v.free);
-  if (stair.floor !== 0 || stair.z > 9.5) throw Error("Stair descent failed");
+  const stair = { x: 3.3, z: 13.36, floor: 0 };
+  const climb = (x, z, n) => {
+    for (let j = 0; j < n; j++) advance(stair, x, z, v.free);
+  };
+  climb(-0.05, 0, 46);
+  climb(0, -0.05, 88);
+  if (stair.floor !== 1 || stair.z > 9.1)
+    throw Error("Stair ascent failed " + JSON.stringify(stair));
+  climb(0, 0.05, 88);
+  climb(0.05, 0, 46);
+  if (stair.floor !== 0 || stair.x < 3.15) throw Error("Stair descent failed");
   console.log("Closed entrance, stair ascent and descent OK");
   for (let d of v.doors) d.col.setEnabled(false);
   v.world.step();
@@ -40,7 +46,7 @@ const errors = await p.evaluate(() => {
   console.log("Entry OK");
   let errors = [];
   for (let f = 0; f < 2; f++) {
-    const start = f ? [12, 146] : [16, 92],
+    const start = f ? [10, 89] : [33, 134],
       queue = [start],
       seen = new Set();
     for (let i = 0; i < queue.length; i++) {

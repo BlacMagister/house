@@ -62,9 +62,9 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
     const el = gl.domElement;
     const orbit = (controls.current = new OrbitControls(camera, el));
     orbit.enableDamping = true;
-    orbit.maxPolarAngle = Math.PI * 0.49;
+    orbit.maxPolarAngle = Math.PI * 0.574;
     orbit.minDistance = 1.3;
-    orbit.maxDistance = 55;
+    orbit.maxDistance = 160;
     scene.environment = v.env;
     scene.background = v.env;
     scene.backgroundBlurriness = 0.09;
@@ -119,39 +119,52 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
     if (revision.current !== s.revision) {
       revision.current = s.revision;
       orbit.enabled = !walk;
+      orbit.maxDistance = s.mode === 3 ? 230 : 64;
+      if (camera instanceof T.PerspectiveCamera) {
+        camera.near = s.mode === 3 ? 0.8 : 0.044;
+        camera.fov = walk ? 67 : s.mode === 3 ? 18 : 51;
+        camera.updateProjectionMatrix();
+      }
       height.current = s.floor * H;
       const ratio = size.width / size.height;
       if (!walk) {
         orbit.update();
         const top = s.mode === 3;
-        orbit.target.set(7, top ? s.floor * H + 1 : 3.2, top ? 13.28 : 16.8);
-        const dist = Math.max(top ? 35 : 21.6, (top ? 22 : 19) / ratio);
+        orbit.target.set(7, top ? s.floor * H + 1 : 3.84, top ? 12.59 : 21.6);
+        const dist = Math.max(top ? 113 : 14.85, (top ? 58 : 18.2) / ratio);
         camera.position
           .copy(orbit.target)
           .add(
             new T.Vector3(
-              top ? -0.14 : 0.172,
-              top ? 2.4 : 0.151,
-              top ? 0.72 : 1,
+              top ? 0 : 0.014,
+              top ? 2.4 : -2.59 / dist,
+              top ? 0.012 : 1,
             )
               .normalize()
               .multiplyScalar(dist),
           );
         orbit.update();
       }
-      scene.environmentIntensity = s.night ? 0.105 : 0.4;
+      scene.environmentIntensity = s.night ? 0.093 : 0.29;
       scene.backgroundIntensity = s.night ? 0.065 : 1.28;
       scene.fog!.color.set(s.night ? 0x172439 : 0xd8edff);
-      sun.current.intensity = s.night ? 0.21 : 3.45;
-      sky.current.intensity = s.night ? 0.18 : 0.68;
-      v.glow.emissiveIntensity = s.lights ? 2.8 : 0;
+      sun.current.intensity = s.mode === 3 ? 1.83 : s.night ? 0.22 : 1.47;
+      sky.current.intensity = s.mode === 3 ? 1.23 : s.night ? 0.14 : 0.63;
+      v.brightness.value = s.lights ? (s.night ? 1.7 : 1.26) : 0;
+      v.glow.emissiveIntensity = s.lights ? 5.3 : 0;
       v.glow.color.set(s.lights ? "#ffdda1" : "#55524c");
       v.activeLights.forEach(
-        (l) => (l.intensity = s.lights ? (s.night ? 29 : 8) : 0),
+        (l) => (l.intensity = s.lights ? (s.night ? 23 : 11) : 0),
       );
       gl.shadowMap.needsUpdate = true;
     }
     const cut = s.slice || s.mode === 3;
+    v.groups[3].visible = !cut;
+    (scene.fog as T.FogExp2).density = cut ? 0 : 0.006;
+    v.pad.visible = cut;
+    for (const palm of v.palms) palm.visible = !cut;
+    v.groups[5].visible = !cut;
+    v.groups[6].visible = !cut && s.roof;
     ground.visible = !cut || !s.floor;
     upper.visible = !cut || !!s.floor;
     roof.visible = s.roof && !cut;
@@ -209,6 +222,8 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
       ? v.doors.reduce(
           (best, d, i) =>
             d.f === s.floor &&
+            (s.x - d.x) * Math.sin(s.yaw) + (s.z - d.z) * Math.cos(s.yaw) >
+              -0.075 &&
             Math.hypot(s.x - d.x, s.z - d.z) <
               (best < 0
                 ? 1.46
@@ -229,12 +244,13 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
         if (Math.abs(turn) < 0.02) gl.shadowMap.needsUpdate = true;
       }
     }
+    v.waterClock.value = t;
     v.fish.forEach((o, i) => {
       let a = t * (0.29 + i * 0.021) + i * 2.4;
       o.position.set(
-        8.14 + Math.sin(a) * (1.13 - i * 0.05),
+        6.78 + Math.sin(a) * (1.13 - i * 0.05),
         0.062,
-        2.48 + Math.cos(a) * 1.08,
+        2.01 + Math.cos(a) * 0.898,
       );
       o.rotation.y = -a - Math.PI / 2 + Math.sin(t * 7 + i) * 0.17;
     });
@@ -253,14 +269,15 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
   });
   return (
     <>
+      <primitive object={v.pad} />
       {v.groups.map((g, i) => (
         <primitive object={g} key={i} />
       ))}
       <hemisphereLight ref={sky} args={["#fffaff", "#e5dfd8", 1]} />
       <directionalLight
         ref={sun}
-        position={[-4, 17, 24]}
-        color="#ffebd2"
+        position={[-10, 17, 20]}
+        color="#fff2db"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-17}
@@ -292,8 +309,8 @@ function App({ villa: v }: { villa: Villa }) {
       return change({
         mode: m,
         slice: false,
-        x: 5.25,
-        z: 11.7,
+        x: s.floor ? 4.73 : 7.69,
+        z: s.floor ? 8.93 : 13.58,
         yaw: 0,
         pitch: -0.1,
         roof: true,
@@ -366,20 +383,24 @@ function App({ villa: v }: { villa: Villa }) {
           fill="#f2ead6"
           d={
             floor
-              ? "M.3 2H13.8V21H9V19H6V21H.3Z"
-              : "M1 1H5V5H13.8V19H11V24H.3V5H1Z"
+              ? "M.3 1.5H13.8V21.4H9V19H6V21.4H.3Z"
+              : "M.3 0H3.8V6.2H9.5V3H13.8V19H8.4V24H.9V19H.3Z"
           }
         />
         {!floor && (
           <>
-            <rect x="10.3" y="5.3" width="3" height="6.3" fill="#51afbd" />
-            <rect x="6.5" y="1" width="3.3" height="3" fill="#51afbd" />
+            <rect x="10.03" y="3.04" width="3.5" height="10" fill="#51afbd" />
+            <rect x="4.78" y=".71" width="4" height="2.6" fill="#51afbd" />
             <path
-              d="M2 20h1.8v3.5H2zM5 20h1.8v3.5H5zM10.5 1h2.8v2.7h-2.8"
+              d="M2 20h1.8v3.5H2zM5 20h1.8v3.5H5zM10.2 .36h2.5v2.5h-2.5"
               fill="#b59c80"
             />
           </>
         )}
+        {floor === 1 && (
+          <rect x="9.5" y="1.5" width="4.3" height="8" fill="#c2a077" />
+        )}
+        <path fill="#bda78a" d="M.3 9.64h1.31v3.12h1.32V14H.3Z" />
         {v.plans[floor].map(([x, z, w, d], i) => (
           <rect
             key={i}
@@ -551,11 +572,13 @@ function App({ villa: v }: { villa: Villa }) {
         <MapIcon />
       </div>
       <footer>
-        <div className="hint">
-          {walk
-            ? "WASD untuk bergerak · Seret untuk melihat"
-            : "Seret untuk memutar · Gulir untuk zoom"}
-        </div>
+        {s.mode !== 3 && (
+          <div className="hint">
+            {walk
+              ? "WASD untuk bergerak · Seret untuk melihat"
+              : "Seret untuk memutar · Gulir untuk zoom"}
+          </div>
+        )}
         <nav className="glass">
           {[Orbit, Footprints, PersonStanding, Box].map((Icon, i) => (
             <button
@@ -651,7 +674,7 @@ function App({ villa: v }: { villa: Villa }) {
                     [
                       "Warna kayu",
                       v.oak,
-                      ["#dcac7d", "#896246", "#fff1c7", "#514139"],
+                      ["#d1b491", "#896246", "#fff1c7", "#514139"],
                     ],
                     [
                       "Kain furnitur",

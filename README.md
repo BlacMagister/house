@@ -14,7 +14,7 @@ Gunakan Node.js 22 atau 24. Jalankan `npm ci` lalu `npm run dev` dari folder pro
 
 - **Orbit** untuk memutar dengan seretan, menggeser dengan klik kanan, dan memperbesar dengan roda mouse atau dua jari.
 - **Jalan** dan **Karakter** untuk bergerak menggunakan WASD atau joystick. Seret untuk menoleh. Tombol panah kiri dan kanan juga memutar arah pandang.
-- Dekati pintu dan tekan **E** atau tombol buka. Tangga berada di sisi kiri ruang keluarga. Dekati dari arah dapur dan berjalan menuju depan rumah. Di bordes atas, buka pintu di samping.
+- Dekati pintu dan tekan **E** atau tombol buka. Tangga berbentuk L berada di sisi kiri ruang keluarga. Dari titik Tangga di lantai dasar, berjalan lurus ke bordes lalu belok kanan untuk naik. Dari lantai atas, berjalan turun ke bordes lalu belok kiri.
 - Ketuk nama lokasi di atas atau denah kecil. Pilih lantai lalu nomor atau nama ruangan untuk langsung berpindah.
 - **Diorama** menampilkan potongan lantai. Tombol 1 dan 2 di kanan memilih lantai atau memindahkan pemain saat berjalan. Ikon tumpukan mengembalikan tampilan seluruh rumah. Ikon rumah mengatur atap.
 - Ikon matahari beralih ke malam. Panel pengaturan mengubah lampu, warna kayu dan kain. Kamera mengunduh PNG tanpa antarmuka. Perubahan berlaku selama sesi.
@@ -30,10 +30,18 @@ Satu unit sama dengan satu meter. Lahan berukuran 14 × 24 m. Titik (0,0) pada b
 
 ## Aset
 
-HDRI [Kiara 1 Dawn](https://polyhaven.com/a/kiara_1_dawn) dan tekstur [marmer](https://polyhaven.com/a/marble_01), [kayu](https://polyhaven.com/a/oak_veneer_01), [papan](https://polyhaven.com/a/brown_planks_03), [dinding](https://polyhaven.com/a/beige_wall_001), [rumput](https://polyhaven.com/a/grass_path_2) berasal dari Poly Haven, lisensi CC0.
+HDRI [Kiara 1 Dawn](https://polyhaven.com/a/kiara_1_dawn) dan tekstur [marmer](https://polyhaven.com/a/marble_01), [kayu](https://polyhaven.com/a/oak_veneer_01), [papan](https://polyhaven.com/a/brown_planks_03), [plester](https://polyhaven.com/a/plastered_wall_02), [dinding](https://polyhaven.com/a/beige_wall_001), [rumput](https://polyhaven.com/a/grass_path_2) berasal dari Poly Haven, lisensi CC0.
 
 ## Pengujian versi mandiri
 
 Setelah build portabel, jalankan `node offline.mjs` untuk memuat HTML pada viewport 390 × 844 menggunakan Chromium dan memblokir seluruh permintaan HTTP lain. File uji disajikan oleh Playwright. Akses langsung lewat file lokal bergantung pada aturan browser. Uji ini tidak mengukur kecepatan perangkat seluler fisik.
 
 Simulasi memakai batas tabrakan sederhana untuk dinding, pintu tertutup dan furnitur utama. Daun pintu terbuka, tanaman kecil, dan dekorasi bukan penghalang. Kamera orang ketiga mendekat di area sempit. Kolam hanya bisa dilihat dari luar. Kustomisasi mengubah warna material kayu dan kain, tanpa memindahkan perabot.
+
+## Penyesuaian denah
+
+Arah utara berada di atas pada tampilan awal Diorama. Kolam renang 3,5 × 10 m berada di timur. Di utara terdapat studio seni 3,5 × 4 m, laundry 3,5 × 2,2 m, kolam koi 4 × 2,6 m dan gazebo 2,5 × 2,5 m. Carport menggunakan bidang 7,5 × 5 m. Tangga L menghubungkan ruang keluarga ke sisi gym di lantai atas. Perpustakaan dan area anak berbagi akses ke koridor selebar 1,5 m. Kamar mandi utama tersambung melalui ruang pakaian.
+
+Sejumlah ukuran ruang dan rantai dimensi pada kedua gambar berbeda. Contohnya, total segmen vertikal lantai atas melebihi 24 m. Model mempertahankan tapak dan urutan ruang. Ukuran bersih kamar, balkon dan teras disesuaikan dengan dinding, sirkulasi dan pertemuan antarlantai.
+
+Modul src/lighting.ts menghitung bayangan sekitar serta sebaran cahaya lampu pada kisi tiga dimensi berjarak 10 cm saat tur dimuat. Pencahayaan ini melengkapi HDRI dan lampu dinamis. Gunakan node views.mjs dengan server dev untuk memeriksa fasad, ruang keluarga, kamar putri, ruang tamu, dan kamar utama.
