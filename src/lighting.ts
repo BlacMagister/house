@@ -148,6 +148,28 @@ export function lightingVolume() {
        vec3 warm=vec3(1.,.618,.258)*brightness;
        float lamp=transfer.b*transfer.b*mapped;
        outgoingLight=visibility*(outgoingLight*bounce+diffuseColor.rgb*warm*(baked.g*.93+lamp*.84));
+       // Shape the up/down beams on the two stone entrance piers.
+       if (housePos.z>23.63 && housePos.z<23.74 && Nw.z>.8) {
+         float dx=min(abs(housePos.x-.55),abs(housePos.x-8.9));
+         float h=max(0.,abs(housePos.y-1.98)-.15);
+         float cone=1.-smoothstep(.04+.18*h,.085+.41*h,dx);
+         outgoingLight+=warm*diffuseColor.rgb*cone*3.2*exp(-2.25*h);
+       }
+       // Honed marble joints, filtered to subpixel width in distant views.
+       float elevation=min(abs(housePos.y),abs(housePos.y-3.55));
+       if(elevation<.001 && Nw.y>.96 && housePos.z<19.){
+         vec2 tileUV=housePos.xz/1.2;
+         vec2 fw=max(fwidth(tileUV),vec2(.0001));
+         vec2 dist=abs(fract(tileUV+.5)-.5);
+         vec2 joint=clamp((.0015+.5*fw-dist)/fw,0.,1.)*min(vec2(1.),.003/fw);
+         outgoingLight*=1.-.31*max(joint.x,joint.y);
+       }
+       // Grazing uplight along the bronze fins.
+       if(housePos.z>21.33 && housePos.z<21.55 && housePos.x>6.46 && housePos.x<8.99 && housePos.y>3.55){
+         float h=housePos.y-3.55;
+         vec2 beam=vec2(housePos.x-6.57,housePos.x-8.76)/(.17+.36*h);
+         outgoingLight+=warm*diffuseColor.rgb*dot(exp(-beam*beam),vec2(3.7))*exp(-.85*h);
+       }
       }
       #include <opaque_fragment>
     `,

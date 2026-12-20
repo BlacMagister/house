@@ -1,3 +1,4 @@
+import { polish } from "./polish";
 import { advance } from "./move";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -56,6 +57,7 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
   const sky = useRef<T.HemisphereLight>(null!);
   const revision = useRef(-1);
   const height = useRef(0);
+  const [{ mirror, floors }] = useState(polish);
   const slow = useRef(0);
   const setDpr = useThree((st) => st.setDpr);
   useEffect(() => {
@@ -148,9 +150,9 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
       scene.environmentIntensity = s.night ? 0.037 : 0.24;
       scene.backgroundIntensity = s.night ? 0.012 : 1.13;
       scene.fog!.color.set(s.night ? 0x172439 : 0xd8edff);
-      sun.current.intensity = s.mode === 3 ? 1.83 : s.night ? 0.19 : 1.76;
-      sky.current.intensity = s.mode === 3 ? 1.23 : s.night ? 0.17 : 0.73;
-      v.brightness.value = s.lights ? (s.night ? 1.48 : 1.31) : 0;
+      sun.current.intensity = s.mode === 3 ? 1.83 : s.night ? 0.19 : 2.21;
+      sky.current.intensity = s.mode === 3 ? 1.23 : s.night ? 0.17 : 0.63;
+      v.brightness.value = s.lights ? (s.night ? 1.53 : 1.48) : 0;
       v.glow.emissiveIntensity = s.lights ? 5.3 : 0;
       v.glow.color.set(s.lights ? "#ffdda1" : "#55524c");
       v.activeLights.forEach(
@@ -165,6 +167,11 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
     v.groups[3].visible = !cut;
     (scene.fog as T.FogExp2).density = cut ? 0 : 0.006;
     v.pad.visible = cut;
+    const storey = walk ? s.floor : 0;
+    mirror.geometry = floors[storey];
+    mirror.position.y = storey * H + 0.004;
+    mirror.visible =
+      !cut && slow.current < 8 && gl.extensions.has("EXT_color_buffer_float");
     for (const palm of v.palms) palm.visible = !cut;
     v.groups[5].visible = !cut;
     v.groups[6].visible = !cut && s.roof;
@@ -272,6 +279,7 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
   });
   return (
     <>
+      <primitive object={mirror} />
       <primitive object={v.pad} />
       {v.groups.map((g, i) => (
         <primitive object={g} key={i} />
@@ -279,8 +287,8 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
       <hemisphereLight ref={sky} args={["#fffaff", "#e5dfd8", 1]} />
       <directionalLight
         ref={sun}
-        position={[-10, 17, 20]}
-        color="#fff2db"
+        position={[-13, 12, 26]}
+        color="#ffe6c0"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-17}

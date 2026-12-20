@@ -170,7 +170,53 @@ export function garden() {
     for (let i = 0; i < 22; i++)
       clump(7 + s * 9.61, 0, 1.18 * i, 1.14 + rnd() * 0.83, 1.1);
   }
+  // Strelitzia blades with a raised midrib, ribbed lamina and split margins.
+  function tropical(x: number, y: number, z: number, h: number) {
+    const base = v(x, y, z);
+    for (let i = 0; i < 13; i++) {
+      const angle = i * 2.4 + x,
+        reach = h * (0.17 + (0.49 * i) / 13),
+        high = h * (0.96 + 0.14 * rnd() - (0.29 * i) / 13);
+      const axis = v(Math.sin(angle), 0, Math.cos(angle)),
+        across = v(-axis.z, 0, axis.x);
+      const root = base
+        .clone()
+        .addScaledVector(axis, reach * 0.28)
+        .add(v(0, high * 0.42, 0));
+      stem(base, root, 0.009 * h, 0.005 * h);
+      const tint = new T.Color([0x59851b, 0x407328, 0x719530, 0x345f1f][i % 4]);
+      for (let j = 0; j <= 18; j++) {
+        const t = j / 18,
+          arc = Math.sin(t * Math.PI);
+        const mid = root
+          .clone()
+          .addScaledVector(axis, reach * (0.72 * t - 0.12 * arc))
+          .add(v(0, high * (0.58 * t + 0.148 * arc), 0));
+        const width = h * 0.082 * Math.pow(arc, 0.61);
+        const start = p.length / 3;
+        for (let k = -2; k <= 2; k++) {
+          const edge = Math.abs(k) / 2;
+          const cut = edge === 1 && rnd() < 0.085 ? 0.28 : 1;
+          const point = mid
+            .clone()
+            .addScaledVector(across, k * 0.5 * width * cut);
+          point.y +=
+            width * (edge * (0.21 * Math.sin(j * 1.51 + i) - 0.41) + 0.09 * k);
+          vertex(
+            point,
+            tint,
+            (0.67 + 0.72 * t) * (k === 0 ? 1.66 : j % 2 ? 0.91 : 1.05),
+          );
+          if (j && k > -2) {
+            const n = start + k + 2;
+            indices.push(n - 6, n - 5, n, n - 6, n, n - 1);
+          }
+        }
+      }
+    }
+  }
   return {
+    tropical,
     clump,
     fern,
     tree: branch,

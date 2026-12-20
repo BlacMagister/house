@@ -44,7 +44,7 @@ int main(){
  if(!pos||!idx||fread(pos,12,count,stdin)!=count)return 2;
  for(unsigned i=0;i<count;i++)idx[i]=i;
  rtcCommitGeometry(geom);rtcAttachGeometry(scene,geom);rtcCommitScene(scene);
- const int samples=48;
+ const int samples=112;
  V rays[samples];
  for(int i=0;i<samples;i++){
   float t=(i+.5f)/samples,a=i*2.399963f;

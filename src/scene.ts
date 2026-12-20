@@ -139,7 +139,7 @@ export async function make() {
     water = mat("#15a7af", "", 0.14);
   glass.transparent = true;
   glass.opacity = 0.34;
-  glass.envMapIntensity = 0.73;
+  glass.envMapIntensity = 1.48;
   glass.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <opaque_fragment>",
@@ -1151,6 +1151,28 @@ export async function make() {
   }
   f = 0;
   box(5.96, 0.016, 11.4, 4.51, 0.029, 3.26, mat("#cebda4"));
+  for (let j = 0; j < 3; j++) {
+    for (const sign of [-1, 1]) {
+      box(
+        5.93 + sign * (2.065 - j * 0.031),
+        0.037,
+        11.37,
+        0.011,
+        0.002,
+        2.96 - j * 0.062,
+        walnut,
+      );
+      box(
+        5.93,
+        0.037,
+        11.37 + sign * (1.48 - j * 0.031),
+        4.13 - j * 0.062,
+        0.002,
+        0.011,
+        walnut,
+      );
+    }
+  }
   box(5.93, 0.032, 11.37, 4.25, 0.009, 3.06, rug);
   place(0, 1.2, 0, () => {
     solid(2.62, 6.95, 2.48, 0.87, 0.93, oak);
@@ -1339,6 +1361,16 @@ export async function make() {
     cyl(x, 3.132, 23.18, 0.094, 0.027, bronze);
     cyl(x, 3.106, 23.18, 0.063, 0.026, glow);
   }
+  // Recessed bronze reveals and stone cladding on the entrance portal.
+  for (const x of [0.55, 8.9]) {
+    for (const side of [-1, 1])
+      box(x + side * 0.228, 1.58, 23.673, 0.022, 3.16, 0.032, bronze);
+    for (let j = 1; j <= 5; j++)
+      box(x, j * 0.55, 23.666, 0.58, 0.007, 0.016, concrete);
+  }
+  for (let j = 1; j < 8; j++)
+    box(0.21 + j * 1.13, 3.314, 23.751, 0.009, 0.414, 0.009, concrete);
+  box(4.72, 3.535, 23.54, 9.05, 0.029, 0.445, bronze);
   box(4.72, 3.314, 23.54, 9.02, 0.423, 0.416, porcelain);
   box(4.72, 3.087, 23.438, 8.01, 0.044, 0.084, bronze);
   box(4.72, 3.076, 23.39, 8.01, 0.025, 0.025, glow);
@@ -1532,6 +1564,11 @@ export async function make() {
   box(6.05, 1.76, 21.22, 0.83, 3.71, 0.64, stone);
   for (let j = 0; j < 7; j++)
     box(6.05, j * 0.54, 21.548, 0.82, 0.013, 0.014, bronze);
+  for (const x of [6.57, 8.76]) {
+    cyl(x, 0.19, 21.62, 0.075, 0.32, bronze);
+    cyl(x, 0.36, 21.62, 0.063, 0.019, glow);
+    field.spot(x, 4.24, 21.53, 0.51, 1.08, 0.53, 1.82);
+  }
   box(7.565, 2, 21.03, 2.74, 4.11, 0.094, trim);
   for (let j = 0; j < 4; j++)
     field.spot(6.748 + j * 0.607, 6.828, 21.52, 0.791, 1.763, 0.784, 1.31);
@@ -1786,6 +1823,29 @@ export async function make() {
   for (const x of [9.6, 10.01, 10.62, 12.99, 13.49, 0.12])
     gardenDesign.fern(x, 0, 23.71, 0.637);
   for (const x of [5.22, 8.49]) gardenDesign.fern(x, 0, 3.29, 0.692);
+  for (const x of [1.42, 3.76, 11.44, 12.9])
+    gardenDesign.tropical(x, H + 0.34, 21.03, x < 2 || x > 12 ? 1.34 : 0.81);
+  for (const x of [9.69, 10.43, 13.31])
+    gardenDesign.tropical(x, 0, 23.28, x === 10.43 ? 1.18 : 1.84);
+  for (const z of [5.4, 7.6, 10.1, 12.54])
+    gardenDesign.tropical(13.62, 0, z, 1.63);
+  gardenDesign.tropical(2.6, 0.28, 10.91, 1.64);
+  gardenDesign.tropical(8.85, 0.28, 5.65, 1.84);
+  for (let j = 0; j < 14; j++) {
+    gardenDesign.clump(
+      0.26 + j * 1.08,
+      1.46 + 0.24 * Math.sin(j * 4),
+      -1.2,
+      1.12 + 0.29 * Math.cos(j * 3),
+      1.56,
+    );
+    gardenDesign.tropical(
+      j * 1.06,
+      1.17,
+      -0.86,
+      1.54 + 0.54 * Math.sin(j * 2.6),
+    );
+  }
   groups[3].add(gardenDesign.finish());
   for (const i of [0, 1]) {
     block(7, i * 24, 14, 0.09);
@@ -1925,6 +1985,9 @@ export async function make() {
     groups[f].add(arm, leg);
   }
   const lenses = fixtures.slice();
+  for (const x of [0.55, 8.9])
+    for (const side of [-1, 1])
+      lenses.push(x, 1.934 + side * 0.17, 23.863, 0.47);
   for (const x of [1.8, 3.66, 5.38, 6.77, 7.99, 9.75, 11.45, 13.29])
     fixtures.push(x, 6.35, 20.36, 1.42);
   for (const x of [2.1, 5.12, 9.86, 12.04])

@@ -22,7 +22,7 @@ export function halos(fixtures: number[]) {
     fragmentShader: `varying float strength;
     void main(){
      float r=length(gl_PointCoord-.5)*2.;
-     float a=exp(-r*r*8.)*.17+exp(-r*15.)*.86;
+     float a=exp(-r*r*8.)*.22+exp(-r*13.)*.96;
      gl_FragColor=vec4(1.,.62,.24,strength*a);
     }`,
     blending: T.AdditiveBlending,
