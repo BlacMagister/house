@@ -1,1 +1,39 @@
-# house
+# Villa Sora — Dream House 3D
+
+[Buka tur 3D di GitHub Pages](https://blacmagister.github.io/house/). Setiap push ke main memicu build dan publikasi otomatis.
+
+Tur rumah tropis dua lantai untuk browser WebGL 2. Bahasa antarmuka Indonesia. Semua aset disajikan secara lokal. Orientasi denah mengikuti gambar acuan dengan jalan di bawah, gazebo di kanan atas, dan carport di depan.
+
+## Menjalankan tur
+
+**Tanpa instalasi** — Buka Villa-Sora.html di Chrome atau Edge pada komputer. File berisi seluruh aset, termasuk pencahayaan dan model 3D. Untuk membuat ulang file, gunakan `npm run portable` setelah instalasi dependensi. Hasilnya ada di dist.
+
+Gunakan Node.js 22 atau 24. Jalankan `npm ci` lalu `npm run dev` dari folder proyek dan buka http://localhost:5173. Untuk produksi, jalankan `npm run build` lalu sajikan folder dist di root situs melalui HTTP. Gunakan `npm run preview` untuk memeriksa build lokal. Aktifkan akselerasi grafis di browser. Render perangkat lunak bisa sangat lambat.
+
+## Navigasi
+
+- **Orbit** untuk memutar dengan seretan, menggeser dengan klik kanan, dan memperbesar dengan roda mouse atau dua jari.
+- **Jalan** dan **Karakter** untuk bergerak menggunakan WASD atau joystick. Seret untuk menoleh. Tombol panah kiri dan kanan juga memutar arah pandang.
+- Dekati pintu dan tekan **E** atau tombol buka. Tangga berada di sisi kiri ruang keluarga. Dekati dari arah dapur dan berjalan menuju depan rumah. Di bordes atas, buka pintu di samping.
+- Ketuk nama lokasi di atas atau denah kecil. Pilih lantai lalu nomor atau nama ruangan untuk langsung berpindah.
+- **Diorama** menampilkan potongan lantai. Tombol 1 dan 2 di kanan memilih lantai atau memindahkan pemain saat berjalan. Ikon tumpukan mengembalikan tampilan seluruh rumah. Ikon rumah mengatur atap.
+- Ikon matahari beralih ke malam. Panel pengaturan mengubah lampu, warna kayu dan kain. Kamera mengunduh PNG tanpa antarmuka. Perubahan berlaku selama sesi.
+
+## Model dan kode
+
+Satu unit sama dengan satu meter. Lahan berukuran 14 × 24 m. Titik (0,0) pada bidang XZ adalah sudut kiri belakang. Elevasi lantai 0 dan 3,55 m. Ukuran ruang, ketinggian, bukaan, struktur dan detail interior merupakan perkiraan visual dari gambar, bukan gambar kerja konstruksi.
+
+- src/scene.ts memuat geometri, material PBR, titik kunjungan, batas Rapier dan objek animasi. Geometri statis digabung per material dan lantai. Bayangan matahari diperbarui saat tampilan berubah. Bayangan kontak menggunakan tekstur radial.
+- src/main.tsx mengatur tampilan React Three Fiber, kamera, kontrol, animasi, dan antarmuka. Rapier memeriksa ruang gerak horizontal. Elevasi mengikuti kemiringan tangga. Air dan ikan memakai animasi prosedural.
+- public berisi GLB siap pakai. Jalankan `blender -b -P assets.py` dengan Blender 4.3 untuk membuat ulang palem dan sofa.
+- Dengan server dev aktif dan Chromium di /usr/bin/chromium, jalankan `node routes.mjs` untuk memeriksa akses dari tangga pada kisi 10 cm dengan pintu terbuka. Jalankan `node check.mjs` untuk mengambil gambar uji di /tmp.
+
+## Aset
+
+HDRI [Kiara 1 Dawn](https://polyhaven.com/a/kiara_1_dawn) dan tekstur [marmer](https://polyhaven.com/a/marble_01), [kayu](https://polyhaven.com/a/oak_veneer_01), [papan](https://polyhaven.com/a/brown_planks_03), [dinding](https://polyhaven.com/a/beige_wall_001), [rumput](https://polyhaven.com/a/grass_path_2) berasal dari Poly Haven, lisensi CC0.
+
+## Pengujian versi mandiri
+
+Setelah build portabel, jalankan `node offline.mjs` untuk memuat HTML pada viewport 390 × 844 menggunakan Chromium dan memblokir seluruh permintaan HTTP lain. File uji disajikan oleh Playwright. Akses langsung lewat file lokal bergantung pada aturan browser. Uji ini tidak mengukur kecepatan perangkat seluler fisik.
+
+Simulasi memakai batas tabrakan sederhana untuk dinding, pintu tertutup dan furnitur utama. Daun pintu terbuka, tanaman kecil, dan dekorasi bukan penghalang. Kamera orang ketiga mendekat di area sempit. Kolam hanya bisa dilihat dari luar. Kustomisasi mengubah warna material kayu dan kain, tanpa memindahkan perabot.
