@@ -96,11 +96,23 @@ export function lightingVolume() {
     texture.minFilter = texture.magFilter = T.LinearFilter;
     texture.needsUpdate = true;
     const brightness = { value: 1 };
+    const transfer = new T.TextureLoader().load("/irradiance.jpg");
+    transfer.flipY = false;
+    transfer.minFilter = transfer.magFilter = T.LinearFilter;
+    transfer.generateMipmaps = false;
     const used = new Set<T.Material>();
     for (const g of groups)
       g.traverse((obj) => {
         if (!(obj instanceof T.Mesh)) return;
         const m = obj.material;
+        if (!obj.geometry.hasAttribute("bakedUV"))
+          obj.geometry.setAttribute(
+            "bakedUV",
+            new T.BufferAttribute(
+              new Float32Array(obj.geometry.attributes.position.count * 2),
+              2,
+            ),
+          );
         if (
           !(m instanceof T.MeshStandardMaterial) ||
           used.has(m) ||
@@ -110,16 +122,17 @@ export function lightingVolume() {
           return;
         used.add(m);
         m.onBeforeCompile = (shader) => {
+          shader.uniforms.transferMap = { value: transfer };
           shader.uniforms.field = { value: texture };
           shader.uniforms.brightness = brightness;
           shader.vertexShader =
-            "varying vec3 housePos;\n" +
+            "attribute vec2 bakedUV; varying vec2 chartUV; varying vec3 housePos;\n" +
             shader.vertexShader.replace(
               "#include <project_vertex>",
-              "#include <project_vertex>\nhousePos=(modelMatrix*vec4(transformed,1.)).xyz;",
+              "#include <project_vertex>\nchartUV=bakedUV; housePos=(modelMatrix*vec4(transformed,1.)).xyz;",
             );
           shader.fragmentShader =
-            "varying vec3 housePos; uniform highp sampler3D field; uniform float brightness;\n" +
+            "varying vec3 housePos; varying vec2 chartUV; uniform sampler2D transferMap; uniform highp sampler3D field; uniform float brightness;\n" +
             shader.fragmentShader.replace(
               "#include <opaque_fragment>",
               `
@@ -128,7 +141,13 @@ export function lightingVolume() {
       if(all(greaterThan(uvw,vec3(0.)))&&all(lessThan(uvw,vec3(1.)))){
        vec2 baked=texture(field,uvw).rg;
        float occ=clamp((baked.r-.12)*1.53,0.,.81);
-       outgoingLight=outgoingLight*(1.-occ)+diffuseColor.rgb*vec3(1.,.52,.18)*brightness*baked.g;
+       vec3 transfer=texture2D(transferMap,chartUV).rgb;
+       float mapped=step(.0001,chartUV.x);
+       float visibility=mix(1.-occ, .23+.77*transfer.r,mapped*.83);
+       float bounce=mix(1.,.53+.71*transfer.g,mapped);
+       vec3 warm=vec3(1.,.618,.258)*brightness;
+       float lamp=transfer.b*transfer.b*mapped;
+       outgoingLight=visibility*(outgoingLight*bounce+diffuseColor.rgb*warm*(baked.g*.93+lamp*.84));
       }
       #include <opaque_fragment>
     `,

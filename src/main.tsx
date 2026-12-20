@@ -67,8 +67,8 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
     orbit.maxDistance = 160;
     scene.environment = v.env;
     scene.background = v.env;
-    scene.backgroundBlurriness = 0.09;
-    scene.fog = new T.FogExp2(0xfff0d7, 0.006);
+    scene.backgroundBlurriness = 0.022;
+    scene.fog = new T.FogExp2(0xd2e6ff, 0.006);
     const target = new T.Object3D();
     target.position.set(7, 0, 12);
     scene.add(target);
@@ -131,12 +131,12 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
         orbit.update();
         const top = s.mode === 3;
         orbit.target.set(7, top ? s.floor * H + 1 : 3.84, top ? 12.59 : 21.6);
-        const dist = Math.max(top ? 113 : 14.85, (top ? 58 : 18.2) / ratio);
+        const dist = Math.max(top ? 113 : 14.48, (top ? 58 : 18.2) / ratio);
         camera.position
           .copy(orbit.target)
           .add(
             new T.Vector3(
-              top ? 0 : 0.014,
+              top ? 0 : 0.01,
               top ? 2.4 : -2.59 / dist,
               top ? 0.012 : 1,
             )
@@ -145,20 +145,23 @@ function View({ villa: v, update }: { villa: Villa; update: () => void }) {
           );
         orbit.update();
       }
-      scene.environmentIntensity = s.night ? 0.093 : 0.29;
-      scene.backgroundIntensity = s.night ? 0.065 : 1.28;
+      scene.environmentIntensity = s.night ? 0.037 : 0.24;
+      scene.backgroundIntensity = s.night ? 0.012 : 1.13;
       scene.fog!.color.set(s.night ? 0x172439 : 0xd8edff);
-      sun.current.intensity = s.mode === 3 ? 1.83 : s.night ? 0.22 : 1.47;
-      sky.current.intensity = s.mode === 3 ? 1.23 : s.night ? 0.14 : 0.63;
-      v.brightness.value = s.lights ? (s.night ? 1.7 : 1.26) : 0;
+      sun.current.intensity = s.mode === 3 ? 1.83 : s.night ? 0.19 : 1.76;
+      sky.current.intensity = s.mode === 3 ? 1.23 : s.night ? 0.17 : 0.73;
+      v.brightness.value = s.lights ? (s.night ? 1.48 : 1.31) : 0;
       v.glow.emissiveIntensity = s.lights ? 5.3 : 0;
       v.glow.color.set(s.lights ? "#ffdda1" : "#55524c");
       v.activeLights.forEach(
-        (l) => (l.intensity = s.lights ? (s.night ? 23 : 11) : 0),
+        (l) => (l.intensity = s.lights ? (s.night ? 19 : 7.8) : 0),
       );
       gl.shadowMap.needsUpdate = true;
     }
     const cut = s.slice || s.mode === 3;
+    v.scatter.visible = s.lights && s.roof;
+    v.scatter.material.uniforms.scale.value =
+      size.height * gl.getPixelRatio() * 1.52;
     v.groups[3].visible = !cut;
     (scene.fog as T.FogExp2).density = cut ? 0 : 0.006;
     v.pad.visible = cut;
@@ -478,7 +481,7 @@ function App({ villa: v }: { villa: Villa }) {
       <Canvas
         shadows
         camera={{ fov: 51, near: 0.044, far: 180 }}
-        dpr={[1, 1.35]}
+        dpr={[1, innerWidth > 900 ? 1.6 : 1.25]}
         gl={{ antialias: innerWidth > 750, preserveDrawingBuffer: true }}
         onCreated={({ gl }) => {
           gl.shadowMap.autoUpdate = false;

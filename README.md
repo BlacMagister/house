@@ -45,3 +45,9 @@ Arah utara berada di atas pada tampilan awal Diorama. Kolam renang 3,5 × 10 m b
 Sejumlah ukuran ruang dan rantai dimensi pada kedua gambar berbeda. Contohnya, total segmen vertikal lantai atas melebihi 24 m. Model mempertahankan tapak dan urutan ruang. Ukuran bersih kamar, balkon dan teras disesuaikan dengan dinding, sirkulasi dan pertemuan antarlantai.
 
 Modul src/lighting.ts menghitung bayangan sekitar serta sebaran cahaya lampu pada kisi tiga dimensi berjarak 10 cm saat tur dimuat. Pencahayaan ini melengkapi HDRI dan lampu dinamis. Gunakan node views.mjs dengan server dev untuk memeriksa fasad, ruang keluarga, kamar putri, ruang tamu, dan kamar utama.
+
+## Pencahayaan dan material
+
+Langit dan pantulan menggunakan [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky). Tekstur tambahan meliputi [aspal](https://polyhaven.com/a/asphalt_02), [granit](https://polyhaven.com/a/granite_tile_04), [linen](https://polyhaven.com/a/rough_linen) dan peta normal kayu ek. Semua aset ini berasal dari Poly Haven dengan lisensi CC0.
+
+Tekstur `public/irradiance.jpg` menyimpan hasil perhitungan bayangan dan cahaya lampu pada permukaan statis. Build produksi langsung menggunakan berkas ini. Setelah mengubah geometri atau tata lampu, jalankan server Vite di port 5173 lalu jalankan `node tools/bake.mjs` di terminal kedua. Proses ini memerlukan Playwright, Chromium, g++ dengan OpenMP, Embree 4 dan ImageMagick dengan perintah convert. Sertakan tekstur hasil perhitungan dalam commit yang sama dengan perubahan model.

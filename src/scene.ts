@@ -1,3 +1,7 @@
+import { halos } from "./halos";
+import { garden } from "./garden";
+import { crossover } from "./vehicles";
+import { lightAtlas } from "./atlas";
 import { lightingVolume } from "./lighting";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -52,7 +56,7 @@ export async function make() {
   const [palm, sofa, env] = await Promise.all([
     loader.loadAsync("/palm.glb"),
     loader.loadAsync("/sofa.glb"),
-    new HDRLoader().loadAsync("/dawn.hdr"),
+    new HDRLoader().loadAsync("/sky.hdr"),
     R.init(),
   ]);
   env.mapping = T.EquirectangularReflectionMapping;
@@ -99,6 +103,7 @@ export async function make() {
       volume.occupy(a, y, b, c, h, e);
     },
   };
+  const gardenDesign = garden();
   const palms: T.Object3D[] = [];
   const groups = Array.from({ length: 8 }, () => new T.Group());
   let f = 0,
@@ -114,7 +119,7 @@ export async function make() {
     return new T.MeshStandardMaterial({ color, map, roughness });
   };
   const lime = mat("#faf7ec", "plastered_wall_02"),
-    oak = mat("#d1b491", "oak_veneer_01"),
+    oak = mat("#d3b392", "oak_veneer_01"),
     deck = mat("#cc9566", "brown_planks_03"),
     stone = mat("#fffefb", "marble_01", 0.32),
     grass = mat("#83a657", "grass_path_2"),
@@ -125,7 +130,7 @@ export async function make() {
     blue = mat("#35516c"),
     rose = mat("#ed9caa"),
     charcoal = mat("#40434a"),
-    tile = mat("#a59c90", "beige_wall_001"),
+    tile = mat("#d0c6bb", "granite_tile_04_diff", 0.48),
     white = mat("#fffdfa"),
     green = mat("#25491b"),
     leaf = mat("#4e721e"),
@@ -133,9 +138,21 @@ export async function make() {
     glow = mat("#ffe6a8"),
     water = mat("#15a7af", "", 0.14);
   glass.transparent = true;
-  glass.opacity = 0.32;
+  glass.opacity = 0.34;
+  glass.envMapIntensity = 0.73;
+  glass.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `
+       float grazing=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),4.);
+       diffuseColor.a=mix(.233,.79,grazing);
+       outgoingLight+=vec3(.058,.089,.105)*grazing;
+       #include <opaque_fragment>
+    `,
+    );
+  };
   glass.depthWrite = false;
-  glass.metalness = 0.4;
+  glass.metalness = 0.67;
   glow.emissive.set("#ffbc60");
   glow.emissiveIntensity = 2;
   brass.metalness = 0.63;
@@ -148,6 +165,55 @@ export async function make() {
     concrete = mat("#aba59c", "plastered_wall_02"),
     porcelain = mat("#faf6ec", "", 0.45);
   bronze.metalness = 0.62;
+  function relief(file: string) {
+    const texture = new T.TextureLoader().load("/" + file + "_nor_gl.jpg");
+    texture.wrapS = texture.wrapT = T.RepeatWrapping;
+    texture.anisotropy = 4;
+    return texture;
+  }
+  const woodRelief = relief("oak_veneer_01");
+  for (const m of [oak, walnut]) {
+    m.normalMap = woodRelief;
+    m.normalScale.set(0.39, 0.39);
+    m.roughness = 0.46;
+  }
+  for (const m of [lime, concrete, stone, tile]) {
+    m.bumpMap = m.map;
+    m.bumpScale = m === stone ? 0.027 : 0.084;
+  }
+  const weave = relief("rough_linen");
+  const threads = new T.TextureLoader().load("/rough_linen_diff.jpg");
+  threads.wrapS = threads.wrapT = T.RepeatWrapping;
+  threads.anisotropy = 4;
+  const rug = mat("#ecdbc4");
+  rug.map = threads;
+  rug.normalMap = weave;
+  rug.normalScale.set(0.66, 0.66);
+  const petals = mat("#fff4d3"),
+    foliage = mat("#285228");
+  const sheer = mat("#faf7e9");
+  sheer.transparent = true;
+  sheer.opacity = 0.71;
+  sheer.depthWrite = false;
+  sheer.side = T.DoubleSide;
+  function curtains(x: number, z: number, width: number, side = false) {
+    const g = new T.PlaneGeometry(width, 3.12, 94, 10);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = p.getX(i) / width + 0.5,
+        h = p.getY(i) / 3.12 + 0.5;
+      const pleat = t * 52 + Math.sin(h * 4 + t * 6) * 0.426;
+      p.setXYZ(
+        i,
+        p.getX(i) * (1 - 0.14 * h),
+        p.getY(i) + 0.012 * Math.sin(pleat),
+        0.064 * Math.cos(pleat) + 0.026 * Math.sin(pleat * 2),
+      );
+    }
+    g.computeVertexNormals();
+    add(g, sheer, x, 1.579, z, side ? Math.PI / 2 : 0);
+  }
+
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d")!,
@@ -162,6 +228,8 @@ export async function make() {
     transparent: true,
     depthWrite: false,
   });
+  const atlas = lightAtlas();
+  const fixtures: number[] = [];
   const batches = groups.map(() => new Map<T.Material, T.BufferGeometry[]>());
   function add(
     g: T.BufferGeometry,
@@ -176,6 +244,17 @@ export async function make() {
     if (g.index) g = g.toNonIndexed();
     g.rotateX(b).rotateZ(c).rotateY(a).translate(x, y, z);
     if (yaw || tx || tz) g.rotateY(yaw).translate(tx, 0, tz);
+    const elevation = [1, 2, 6].includes(f) ? H : 0;
+    if (f !== 3 && f !== 4 && !m.transparent && m !== glow)
+      atlas.register(g, elevation);
+    else
+      g.setAttribute(
+        "bakedUV",
+        new T.BufferAttribute(
+          new Float32Array(g.attributes.position.count * 2),
+          2,
+        ),
+      );
     const map = batches[f];
     if (!map.has(m)) map.set(m, []);
     map.get(m)!.push(g);
@@ -238,7 +317,18 @@ export async function make() {
     h: number,
     m: T.Material,
     s = r,
-  ) => add(new T.CylinderGeometry(r, s, h, 24), m, x, y, z);
+  ) => {
+    if (m === glow) {
+      const [px, pz] = transform(x, z, 0, 0);
+      fixtures.push(
+        px,
+        y + ([1, 2, 6].includes(f) ? H : 0) - h * 0.51 - 0.05,
+        pz,
+        y > 3 ? 0.67 : 0.43,
+      );
+    }
+    add(new T.CylinderGeometry(r, s, h, 24), m, x, y, z);
+  };
   const shade = (x: number, z: number, w: number, d: number, y = 0.012) =>
     add(new T.PlaneGeometry(w * 1.65, d * 1.65), ao, x, y, z, 0, -Math.PI / 2);
   const plans: number[][][] = [[], []];
@@ -416,30 +506,23 @@ export async function make() {
     }
   }
   // Fine woven relief for soft furnishings.
-  const grain = new Uint8Array(256 * 256);
-  for (let j = 0; j < 256; j++)
-    for (let i = 0; i < 256; i++)
-      grain[i + 256 * j] =
-        118 +
-        Math.sin(i * 2.1) * 42 +
-        Math.sin(j * 1.58) * 36 +
-        39 * Math.sin(861 * i + 152 * j);
-  const cloth = new T.DataTexture(grain, 256, 256, T.RedFormat);
-  cloth.wrapS = cloth.wrapT = T.RepeatWrapping;
-  cloth.magFilter = T.LinearFilter;
-  cloth.minFilter = T.LinearMipmapLinearFilter;
-  cloth.generateMipmaps = true;
-  cloth.needsUpdate = true;
   const tweed = mat("#b7a493"),
     cocoa = mat("#82604b");
   function textile(m: T.MeshStandardMaterial) {
-    m.bumpMap = cloth;
-    m.bumpScale = 0.16;
+    m.normalMap = weave;
+    m.normalScale.set(0.72, 0.72);
     m.roughness = 0.91;
   }
   for (const m of [accent, blue, rose, tweed, cocoa, linen]) textile(m);
   sofa.scene.traverse((o) => {
-    if (o instanceof T.Mesh) textile(o.material);
+    if (
+      o instanceof T.Mesh &&
+      !o.material.name.startsWith("frame") &&
+      !o.material.name.includes("welt")
+    ) {
+      textile(o.material);
+      o.material.map = threads;
+    }
   });
   function cushion(
     x: number,
@@ -477,7 +560,23 @@ export async function make() {
     model(sofa.scene, x, z, 1, a);
     const side = Math.abs(Math.sin(a)) > 0.8;
     block(x, z, side ? 0.8 : 2, side ? 2 : 0.8);
-    shade(x, z, side ? 1 : 2.15, side ? 2.15 : 1);
+    for (let j = -2; j <= 2; j++)
+      shade(
+        x + j * 0.337 * Math.cos(a),
+        z - j * 0.337 * Math.sin(a),
+        side ? 0.991 : 0.779,
+        side ? 0.779 : 0.991,
+        0.049,
+      );
+    for (const j of [-1, 1])
+      for (const k of [-1, 1])
+        shade(
+          x + j * (side ? 0.317 : 0.76),
+          z + k * (side ? 0.76 : 0.317),
+          0.398,
+          0.376,
+          0.052,
+        );
     field.occupy(
       x,
       H * f + 0.37,
@@ -516,7 +615,7 @@ export async function make() {
     }
   }
   function table(x: number, z: number, w: number, d: number, h = 0.76) {
-    shade(x, z, w, d);
+    shade(x, z, w, d, 0.047);
     block(x, z, w, d);
     if (h < 0.6) {
       box(x, h, z, w, 0.076, d, stone, 0, 0.036);
@@ -541,15 +640,74 @@ export async function make() {
         for (let j of [-1, 1])
           cyl(x + i * w * 0.39, h / 2, z + j * d * 0.33, 0.04, h, trim);
     }
-    cyl(x, h + 0.14, z, 0.08, 0.2, linen, 0.135);
+    const vaseProfile = [
+      [0.085, 0],
+      [0.114, 0.013],
+      [0.123, 0.073],
+      [0.117, 0.131],
+      [0.076, 0.18],
+      [0.054, 0.19],
+      [0.058, 0.217],
+      [0.042, 0.217],
+      [0.044, 0.19],
+    ];
+    add(
+      new T.LatheGeometry(
+        vaseProfile.map(([r, y]) => new T.Vector2(r, y)),
+        28,
+      ),
+      porcelain,
+      x,
+      h + 0.046,
+      z,
+    );
+    for (let k = 0; k < 16; k++) {
+      const a = k * 2.4,
+        r = 0.044 + (k % 5) * 0.033;
+      const ex = x + Math.sin(a) * r,
+        ez = z + Math.cos(a) * r,
+        ey = h + 0.372 + 0.066 * Math.cos(k * 6.053);
+      add(
+        new T.TubeGeometry(
+          new T.LineCurve3(
+            new T.Vector3(x, h + 0.193, z),
+            new T.Vector3(ex, ey, ez),
+          ),
+          1,
+          0.0038,
+          4,
+        ),
+        foliage,
+        0,
+        0,
+        0,
+      );
+      if (k % 3) {
+        for (let t = 0; t < 5; t++) {
+          const b = t * 1.2566;
+          ball(
+            ex + 0.022 * Math.sin(b),
+            ey,
+            ez + 0.022 * Math.cos(b),
+            0.023,
+            0.013,
+            0.031,
+            petals,
+            b,
+            -0.51,
+          );
+        }
+        ball(ex, ey + 0.006, ez, 0.013, 0.014, 0.013, brass);
+      } else ball(ex, ey, ez, 0.029, 0.016, 0.08, foliage, a, -0.67);
+    }
     for (let j = 0; j < 6; j++)
       ball(
         x + 0.11 * Math.sin(j),
         h + 0.32,
         z + 0.1 * Math.cos(j),
-        0.05,
-        0.18,
-        0.03,
+        0.034,
+        0.102,
+        0.021,
         green,
         j,
         0.78,
@@ -560,33 +718,51 @@ export async function make() {
       for (let j of [-1, 1])
         cyl(x + i * 0.17, 0.23, z + j * 0.17, 0.023, 0.46, oak);
     box(x, 0.48, z, 0.54, 0.12, 0.52, linen, a, 0.055);
-    // Upholstered curved back, with a thin wood rail beneath the seat.
-    for (let j = -4; j <= 4; j++) {
-      const angle = a + j * 0.269;
-      box(
-        x + 0.279 * Math.sin(angle),
-        0.724 - 0.006 * j * j,
-        z + 0.269 * Math.cos(angle),
-        0.091,
-        0.396 - 0.009 * j * j,
-        0.068,
-        tweed,
-        angle,
-        0.029,
-        0.12,
-      );
-      box(
-        x + 0.269 * Math.sin(angle),
-        0.433,
-        z + 0.26 * Math.cos(angle),
-        0.088,
-        0.047,
-        0.064,
-        walnut,
-        angle,
-        0.019,
+    // Single curved upholstered shell and bent walnut rail.
+    const shell = new RoundedBoxGeometry(0.782, 0.382, 0.082, 3, 0.038);
+    const p = shell.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = p.getX(i) / 0.317,
+        h = p.getY(i),
+        r = 0.272 + p.getZ(i) + h * 0.108;
+      p.setXYZ(
+        i,
+        Math.sin(t) * r,
+        h * (1 - 0.22 * t * t) - 0.057 * t * t,
+        Math.cos(t) * r,
       );
     }
+    shell.computeVertexNormals();
+    add(shell, tweed, x, 0.728, z, a);
+    for (const h of [0.45, 0.851]) {
+      const arc = [];
+      for (let j = -12; j <= 12; j++) {
+        const t = j * 0.101;
+        arc.push(
+          new T.Vector3(
+            0.291 * Math.sin(t),
+            h - (h > 0.8 ? 0.095 * t * t : 0),
+            0.291 * Math.cos(t),
+          ),
+        );
+      }
+      add(
+        new T.TubeGeometry(
+          new T.CatmullRomCurve3(arc),
+          24,
+          h > 0.8 ? 0.011 : 0.024,
+          7,
+        ),
+        walnut,
+        x,
+        0,
+        z,
+        a,
+      );
+    }
+    for (const i of [-1, 1])
+      for (const j of [-1, 1])
+        shade(x + i * 0.17, z + j * 0.17, 0.197, 0.193, 0.027);
     shade(x, z, 0.6, 0.6);
     block(x, z, 0.45, 0.45);
   }
@@ -595,11 +771,45 @@ export async function make() {
     for (let i of [-1, 0, 1])
       for (let j of [-1, 1]) {
         chair(x + i * 0.81, z + j * 0.84, j < 0 ? Math.PI : 0);
-        cyl(x + i * 0.81, 0.82, z + j * 0.32, 0.16, 0.025, white);
+        const px = x + i * 0.81,
+          pz = z + j * 0.32;
+        cyl(px, 0.815, pz, 0.168, 0.013, brass);
+        cyl(px, 0.826, pz, 0.164, 0.014, porcelain);
+        cyl(px, 0.842, pz, 0.108, 0.022, linen, 0.087);
+        for (const sign of [-1, 1])
+          box(
+            px + sign * 0.203,
+            0.817,
+            pz,
+            0.014,
+            0.018,
+            0.213,
+            brass,
+            0,
+            0.006,
+          );
+        cyl(px + 0.216, 0.883, pz - j * 0.172, 0.046, 0.14, glass, 0.036);
+        box(px, 0.862, pz, 0.079, 0.018, 0.171, tweed, 0.24, 0.008);
       }
   }
   function bed(x: number, z: number, m: T.Material, dir = 1) {
     const back = z - 1.235;
+    for (let i of [-1, 1]) {
+      field.spot(
+        x + i * 0.893,
+        H * f + 1.87,
+        back + 0.128,
+        0.97,
+        1.154,
+        0.56,
+        0.67,
+      );
+      box(x + i * 1.06, 1.867, back + 0.126, 0.017, 2.187, 0.029, glow);
+      for (let j = 0; j < 4; j++)
+        cyl(x + i * 1.36, 0.167 + j * 0.104, z - 0.86, 0.243, 0.012, brass);
+      cyl(x + i * 1.36, 0.579, z - 0.86, 0.248, 0.037, stone);
+      cyl(x + i * 1.36, 1.101, z - 0.86, 0.146, 0.021, brass);
+    }
     box(x, 1.56, back, 3.076, 3.1, 0.075, m === accent ? walnut : m);
     for (let i of [-1, 1]) {
       for (let j = 0; j < 8; j++)
@@ -668,9 +878,9 @@ export async function make() {
       );
     }
     cushion(x, 0.976, z - 0.431, 0.824, 0.324, 0.201, tweed, 0, -0.36, 0);
-    box(x, 0.018, z + 0.26, 3.03, 0.028, 2.37, tweed);
+    box(x, 0.018, z + 0.26, 3.03, 0.028, 2.37, rug);
     box(x, 0.825, z + 0.091, 2.17, 0.089, 0.233, white, 0, 0.043);
-    shade(x, z, 2.45, 2.7);
+    shade(x, z, 2.45, 2.7, 0.049);
     block(x, z, 2.2, 2.2);
     box(x, 0.25, z, 2.18, 0.44, 2.22, oak, 0, 0.06);
     box(x, 0.56, z, 2.12, 0.29, 2.2, white, 0, 0.12);
@@ -841,6 +1051,13 @@ export async function make() {
   panel(2.2, 19, 3.8);
   panel(5, 19, 1.8, false, true, oak);
   panel(6.95, 19, 2.1);
+  for (const x of [1.02, 3.69, 6.34, 7.57]) curtains(x, 18.814, 0.81);
+  for (const x of [4.453, 8.908]) curtains(x, 6.41, 1.176);
+  for (const z of [6.95, 12.486]) curtains(9.294, z, 1.075, true);
+  for (let j = 0; j < 8; j++) {
+    const x = 4.054 + j * 0.251;
+    box(x, 2.72, 6.41, 0.019, 0.756, 0.016, bronze);
+  }
   // Fluted media wall with a floating console and a travertine centre.
   for (let i = 0; i < 31; i++)
     box(7.8, 1.59, 15.27 + i * 0.093, 0.14, 3.18, 0.049, walnut);
@@ -849,7 +1066,7 @@ export async function make() {
     box(7.579, 1.68, z, 0.034, 2.17, 0.035, glow);
     field.spot(7.72, 1.73, z, 0.65, 2.04, 0.58, 1.2);
   }
-  box(5.09, 0.017, 16.74, 3.41, 0.024, 2.96, tweed);
+  box(5.09, 0.017, 16.74, 3.41, 0.024, 2.96, rug);
   couch(3.25, 16.7, Math.PI / 2);
   chair(4.71, 14.93, Math.PI);
   chair(5.64, 14.93, Math.PI);
@@ -934,7 +1151,7 @@ export async function make() {
   }
   f = 0;
   box(5.96, 0.016, 11.4, 4.51, 0.029, 3.26, mat("#cebda4"));
-  box(5.93, 0.032, 11.37, 4.25, 0.009, 3.06, mat("#e6d5c1"));
+  box(5.93, 0.032, 11.37, 4.25, 0.009, 3.06, rug);
   place(0, 1.2, 0, () => {
     solid(2.62, 6.95, 2.48, 0.87, 0.93, oak);
     box(2.62, 0.95, 6.95, 2.56, 0.08, 0.94, stone);
@@ -1075,108 +1292,14 @@ export async function make() {
   block(0.99, 9.64, 1.31, 0.065);
   f = 0;
   for (let x of [2.54, 6.24]) {
-    const paint = x > 4 ? mat("#171b20", "", 0.17) : mat("#f6f5f2", "", 0.23);
-    paint.metalness = 0.37;
-    box(x, 0.99, 23.14, 1.84, 0.17, 1.16, paint, 0, 0.08, 0.096);
-    box(x, 0.36, 23.74, 1.8, 0.11, 0.14, trim, 0, 0.045);
-    box(x, 0.59, 23.84, 0.52, 0.143, 0.034, charcoal);
-    ball(x, 0.8, 23.831, 0.094, 0.062, 0.025, brass);
-    for (let side of [-1, 1]) {
-      box(x + side * 0.75, 0.79, 23.737, 0.34, 0.21, 0.11, trim, 0, 0.05);
-      box(x + side * 0.75, 0.83, 23.803, 0.33, 0.038, 0.023, glow);
-      box(x + side * 0.849, 1.28, 21.23, 0.035, 0.6, 0.079, paint);
-      box(x + side * 0.94, 0.59, 21.57, 0.06, 0.089, 2.31, trim);
-      for (let j of [-1, 1]) {
-        box(
-          x + side * 0.958,
-          0.934,
-          21.51 + j * 0.53,
-          0.036,
-          0.04,
-          0.189,
-          tile,
-        );
-        for (let k = 0; k < 6; k++)
-          box(
-            x + side * 1.034,
-            0.38,
-            21.58 + j * 1.45,
-            0.026,
-            0.405,
-            0.024,
-            trim,
-            0,
-            0,
-            k * 0.52,
-          );
-      }
-    }
-    for (const i of [-1, 1]) {
-      box(
-        x + i * 0.84,
-        1.32,
-        22.51,
-        0.094,
-        0.068,
-        0.979,
-        paint,
-        0,
-        0.03,
-        0.697,
-        i * 0.06,
-      );
-      box(x + i * 0.73, 0.445, 23.794, 0.336, 0.19, 0.045, trim, 0, 0.022);
-      box(x + i * 0.73, 0.445, 23.823, 0.21, 0.035, 0.014, tile);
-      box(x + i * 0.735, 0.903, 23.799, 0.38, 0.024, 0.016, trim);
-    }
-    box(x, 0.535, 23.85, 0.49, 0.122, 0.016, trim);
-    box(x, 0.31, 23.819, 1.33, 0.038, 0.079, tile);
-    shade(x, 21.57, 2.45, 5);
+    const car = crossover(x > 4);
+    car.position.set(x, 0, 21.54);
+    groups[0].add(car);
     block(x, 21.62, 1.86, 4.22);
-    box(x, 0.68, 21.57, 1.92, 0.81, 4.41, paint, 0, 0.24);
-    box(x, 1.21, 21.25, 1.72, 0.81, 2.79, trim, 0, 0.36);
-    box(x, 1.6, 21.19, 1.62, 0.11, 1.92, paint, 0, 0.055);
-    box(
-      x,
-      1.323,
-      22.552,
-      1.61,
-      0.065,
-      0.93,
-      mat("#243238", "", 0.095),
-      0,
-      0.03,
-      0.694,
-    );
-    box(x, 0.61, 23.776, 1.24, 0.46, 0.08, trim, 0, 0.04);
-    for (let i = 0; i < 6; i++)
-      box(x, 0.45 + i * 0.064, 23.82, 1.06, 0.016, 0.01, tile);
-    for (let i of [-1, 1]) {
-      box(x + i * 0.69, 0.87, 23.75, 0.45, 0.13, 0.077, white, 0, 0.034);
-      box(x + i * 0.96, 1.16, 22.09, 0.26, 0.14, 0.22, paint, 0, 0.06);
-      for (let j of [-1, 1]) {
-        add(
-          new T.CylinderGeometry(0.369, 0.369, 0.23, 24),
-          trim,
-          x + i * 0.904,
-          0.38,
-          21.58 + j * 1.45,
-          0,
-          0,
-          Math.PI / 2,
-        );
-        add(
-          new T.CylinderGeometry(0.23, 0.23, 0.24, 12),
-          tile,
-          x + i * 0.91,
-          0.38,
-          21.58 + j * 1.45,
-          0,
-          0,
-          Math.PI / 2,
-        );
-      }
-    }
+    shade(x, 21.54, 2.54, 5);
+    for (const i of [-1, 1])
+      for (const j of [-1, 1])
+        shade(x + i * 0.926, 21.54 + j * 1.426, 0.575, 0.961, 0.014);
   }
   // Portal framing the two parking bays and the recessed timber gate
   f = 5;
@@ -1210,6 +1333,12 @@ export async function make() {
     }
     box(x, 1.98, 23.79, 0.146, 0.313, 0.155, trim);
   }
+  for (let j = 0; j < 4; j++)
+    box(4.683, 3.18, 23.127 - j * 0.11, 7.65, 0.027, 0.064, walnut);
+  for (const x of [1.2, 3.42, 5.938, 8.017]) {
+    cyl(x, 3.132, 23.18, 0.094, 0.027, bronze);
+    cyl(x, 3.106, 23.18, 0.063, 0.026, glow);
+  }
   box(4.72, 3.314, 23.54, 9.02, 0.423, 0.416, porcelain);
   box(4.72, 3.087, 23.438, 8.01, 0.044, 0.084, bronze);
   box(4.72, 3.076, 23.39, 8.01, 0.025, 0.025, glow);
@@ -1240,6 +1369,8 @@ export async function make() {
   for (const x of [9.33, 10.91, 12.69])
     box(x, 1.24, 23.12, 0.114, 2.48, 0.228, trim);
   box(11, 2.5, 23.1, 3.55, 0.12, 0.43, trim);
+  for (const x of [9.55, 10.411, 12.878, 13.47, 0.34])
+    field.spot(x, 0.928, 23.37, 0.723, 1.875, 1.252, 1.3);
   for (const x of [10.3, 13.33, 0.11]) {
     field.spot(x, 0.62, 23.7, 1.25, 1.8, 1.1, 1.4);
     cyl(x, 0.133, 23.84, 0.073, 0.17, glow);
@@ -1248,7 +1379,7 @@ export async function make() {
     plant(12.88 + i * 0.16, 23.82, 0.55 + rand() * 0.43, false);
   f = 3;
   for (let x of [-2.25, 16.34]) {
-    tree(x, 23, 1.72);
+    tree(x, 20.8, 1.38);
     plant(x, 23, 1.98, false);
   }
 
@@ -1262,15 +1393,21 @@ export async function make() {
     plant(13.3, 20.1 + j * 0.53, 0.85 + rand() * 0.4, false);
   for (let i = 0; i < 10; i++) {
     plant(0.59 + i * 1.4, 0.46, 0.81, false);
-    plant(13.64, 4.4 + i, 0.73, false);
+    plant(13.647, 4.4 + i, 0.62, false);
   }
   f = 3;
   for (let x of [0.64, 5.58, 9.8, 13.55]) tree(x, -0.93, 1 + rand() * 0.45);
   f = 0;
-  tree(13.79, 10.74, 0.81);
+  tree(13.697, 10.74, 0.81);
   plant(9.785, 5.881, 0.684);
   plant(8.85, 5.65);
   plant(2.6, 10.91);
+  for (let i = 0; i < 9; i++) {
+    const z = 3.83 + i * 1.103;
+    field.spot(13.83, 0.592, z, 0.62, 1.91, 1.113, 0.915);
+    for (let j = 0; j < 8; j++)
+      box(13.811, 0.894, z + j * 0.137 - 0.475, 0.058, 1.777, 0.049, walnut);
+  }
   for (let x of [0.06, 13.94]) solid(x, 11.99, 0.12, 24, 1.86);
   solid(8.9, 0.08, 10.2, 0.15, 1.86);
   f = 1;
@@ -1363,6 +1500,7 @@ export async function make() {
     cyl(x + w / 2 - 0.64, 0.29, 20.37, 0.3, 0.58, oak);
   }
   wall(6.1, 19, 3);
+  for (const x of [1.264, 5.598, 9.693, 12.879]) curtains(x, 18.732, 1.116);
   for (const x of [0.49, 5.58, 9.55, 13.36])
     for (let j = 0; j < 9; j++)
       cyl(
@@ -1381,11 +1519,22 @@ export async function make() {
     box(x, 3.07, 20.12, 0.085, 0.1, 2.68, glow);
   for (let x of [0.87, 1.42, 1.97, 10.85, 11.4, 11.95]) plant(x, 21.02, 0.58);
   // Projecting central screen with a stone spine and a planter behind it.
+  for (let x of [0.451, 5.805, 9.34, 13.577]) {
+    box(x, 1.612, 21.489, 0.17, 3.2, 0.077, porcelain);
+    field.spot(x, 6.472, 21.55, 0.519, 1.4, 0.798, 1.68);
+  }
+  for (const x of [1.617, 3.583, 11.517, 12.81]) {
+    box(x, 0.187, 21.012, 1.176, 0.303, 0.496, concrete, 0, 0.032);
+    box(x, 0.338, 21.012, 1.098, 0.015, 0.412, walnut);
+    field.spot(x, 4.02, 21.01, 1.25, 1.184, 0.834, 1.399);
+  }
   box(7.58, 1.69, 19.19, 3, 3.39, 0.18, trim);
   box(6.05, 1.76, 21.22, 0.83, 3.71, 0.64, stone);
   for (let j = 0; j < 7; j++)
     box(6.05, j * 0.54, 21.548, 0.82, 0.013, 0.014, bronze);
   box(7.565, 2, 21.03, 2.74, 4.11, 0.094, trim);
+  for (let j = 0; j < 4; j++)
+    field.spot(6.748 + j * 0.607, 6.828, 21.52, 0.791, 1.763, 0.784, 1.31);
   box(7.61, 0.21, 20.75, 2.64, 0.43, 0.86, walnut);
   for (let j = 0; j < 7; j++)
     plant(6.58 + j * 0.34, 20.87, 0.89 + rand() * 0.47, false);
@@ -1397,6 +1546,10 @@ export async function make() {
   for (let x of [1, 5.48, 6.09, 7.32, 8.28, 9.65, 13.25]) {
     field.spot(x, 6.56, 21.33, 1.06, 1.49, 1.33, 1.37);
     field.spot(x, 3.93, 20.83, 1.08, 1.42, 0.77, 1.1);
+  }
+  for (let x of [1.32, 3.66, 5.23, 9.82, 11.6, 13.25]) {
+    field.spot(x, H + 2.77, 19.26, 0.835, 1.784, 0.782, 1.17);
+    field.spot(x, H + 0.169, 20.7, 0.92, 0.67, 0.863, 0.86);
   }
   for (const x of [1.32, 3.66, 5.23, 9.82, 11.6, 13.25]) {
     cyl(x, 2.953, 20.91, 0.073, 0.035, glow);
@@ -1421,7 +1574,7 @@ export async function make() {
   box(4.046, 1.283, 7.35, 0.08, 1.227, 2.105, trim);
   couch(6.52, 5.84, 0);
   couch(8.023, 7.295, -Math.PI / 2);
-  box(6.38, 0.017, 7.211, 3.18, 0.027, 2.838, tweed);
+  box(6.38, 0.017, 7.211, 3.18, 0.027, 2.838, rug);
   table(6.397, 7.492, 1.035, 0.938, 0.421);
   // Library opens toward the children's area; both share the corridor.
   shelves(3.97, 9.753, 4);
@@ -1577,16 +1730,63 @@ export async function make() {
   }
   f = 3;
   box(7, -0.29, 12, 140, 0.48, 140, grass);
-  box(7, -0.038, 29, 110, 0.046, 10, charcoal);
-  for (let i = 0; i < 20; i++) {
+  box(7, -0.038, 29, 110, 0.046, 10, mat("#908c87", "asphalt_02_diff", 0.68));
+  for (let i = 0; i < 10; i++) {
     let side = i % 2 ? 1 : -1,
-      x = 7 + side * (10 + rand() * 5),
-      z = rand() * 24;
-    tree(x, z, 0.97 + rand() * 0.84);
-    plant(x, z, 1.7, false);
-    if (i < 8) tree(-5 + i * 3.65, -3 - rand() * 3, 1.38);
+      x = 7 + side * (11 + rand() * 5),
+      z = rand() * 22;
+    tree(x, z, 1.02 + rand() * 0.636);
+    if (i < 5) tree(-3 + i * 5, -5, 1.421);
   }
-  for (let i = 0; i < 24; i++) plant(i % 2 ? -1 : 15, i, 1.09, false);
+  for (const side of [-1, 1]) {
+    const x = 7 + side * 7.89;
+    gardenDesign.tree(
+      new T.Vector3(x, 0, 23.63),
+      side > 0 ? -1.16 : 1.16,
+      2.11,
+      3,
+    );
+    gardenDesign.tree(
+      new T.Vector3(x + side * 0.87, 0, 24.1),
+      side > 0 ? -0.43 : 0.43,
+      3.05,
+      3,
+    );
+    for (let j = 0; j < 6; j++) {
+      gardenDesign.clump(
+        x + j * 0.221 - 0.621,
+        0,
+        23.67,
+        0.8 + (j % 2) * 0.34,
+        1.23,
+      );
+    }
+    for (let j = 0; j < 4; j++)
+      gardenDesign.fern(x + j * 0.426 - 0.69, 0, 23.85, 0.84);
+  }
+  for (let j = 0; j < 14; j++) {
+    gardenDesign.clump(0.7 + j * 0.948, 0, 0.869, 1.102, 1.68);
+  }
+  for (let j = 0; j < 13; j++) {
+    gardenDesign.clump(15.25, 1.21, 1.2 + j * 1.063, 1.08, 1.15);
+    gardenDesign.clump(14.933, 1.72, 1.4 + j * 1.053, 0.812, 1.92);
+  }
+  for (let i = 0; i < 18; i++) {
+    gardenDesign.clump(
+      13.69,
+      0,
+      3.54 + i * 0.605,
+      0.251 + (i % 3) * 0.083,
+      1.32,
+    );
+    gardenDesign.clump(0.51 + i * 0.747, 0, 0.347, 0.485, 1.92);
+  }
+  for (const x of [1.32, 4.83, 6.88, 7.58, 8.25, 9.98, 12.48])
+    gardenDesign.fern(x, H + 0.265, 21.021, 0.736);
+  for (const x of [9.6, 10.01, 10.62, 12.99, 13.49, 0.12])
+    gardenDesign.fern(x, 0, 23.71, 0.637);
+  for (const x of [5.22, 8.49]) gardenDesign.fern(x, 0, 3.29, 0.692);
+  groups[3].add(gardenDesign.finish());
   for (const i of [0, 1]) {
     block(7, i * 24, 14, 0.09);
     block(i * 14, 12, 0.09, 24);
@@ -1602,6 +1802,30 @@ export async function make() {
   ]) {
     f = 5 + level;
     const base = H * level;
+    for (const side of [-1, 1]) {
+      box(x + side * (w / 2 - 0.077), 3.122, z, 0.026, 0.038, d - 0.125, brass);
+      box(x, 3.122, z + side * (d / 2 - 0.077), w - 0.13, 0.038, 0.026, brass);
+      for (let k = -w / 2; k <= w / 2; k += 0.5)
+        field.spot(
+          x + k,
+          base + 2.976,
+          z + side * (d / 2 - 0.09),
+          0.65,
+          0.73,
+          0.488,
+          0.63,
+        );
+      for (let k = -d / 2; k <= d / 2; k += 0.5)
+        field.spot(
+          x + side * (w / 2 - 0.09),
+          base + 2.976,
+          z + k,
+          0.488,
+          0.73,
+          0.65,
+          0.63,
+        );
+    }
     box(x, 3.171, z, w, 0.072, d, porcelain);
     for (const side of [-1, 1]) {
       box(x + (w / 2) * side, 3.19, z, 0.04, 0.041, d, glow);
@@ -1700,6 +1924,36 @@ export async function make() {
     limbs.push(arm, leg);
     groups[f].add(arm, leg);
   }
+  const lenses = fixtures.slice();
+  for (const x of [1.8, 3.66, 5.38, 6.77, 7.99, 9.75, 11.45, 13.29])
+    fixtures.push(x, 6.35, 20.36, 1.42);
+  for (const x of [2.1, 5.12, 9.86, 12.04])
+    fixtures.push(x, 5.922, 18.159, 1.81);
+  for (const z of [6.96, 9.28, 11.52]) fixtures.push(12, 2.8, z, 0.64);
+
+  for (const x of [1.4, 3.45, 5.73, 7.97]) {
+    fixtures.push(x, 2.94, 23.11, 1.39);
+    field.spot(x, 3.201, 22.89, 1.291, 0.657, 1.078, 1.21);
+  }
+  for (const [x, y, z, power] of [
+    [6.9, 2, 7.86, 1.61],
+    [6.18, 2, 7.86, 0.68],
+    [7.62, 2, 7.86, 0.68],
+    [1.97, 2.31, 8.15, 1.12],
+    [3.32, 2.31, 8.15, 1.12],
+    [5, 2.81, 16.7, 1.45],
+    [4.71, 2.46, 19.7, 1.22],
+    [1.43, 5.65, 18.15, 1.9],
+    [12.41, 5.65, 18.16, 1.9],
+    [0.55, 1.76, 23.94, 0.61],
+    [8.9, 1.76, 23.94, 0.61],
+    [12.75, 2.19, 23.84, 0.48],
+    [7.5, 6.74, 21.77, 1.24],
+    [10.12, 2.83, 22.44, 1.04],
+    [11.53, 2.03, 1.65, 1.4],
+  ])
+    fixtures.push(x, y, z, power);
+  const charts = atlas.pack();
   batches.forEach((batch, i) =>
     batch.forEach((gs, m) => {
       const o = new T.Mesh(mergeGeometries(gs), m);
@@ -1718,7 +1972,8 @@ export async function make() {
   pad.position.set(7, -0.2, 12);
   const brightness = field.bake(groups);
   const activeLights = lamps.slice(0, 3).map((l) => l.clone());
-  groups[3].add(...activeLights);
+  const scatter = halos(lenses);
+  groups[3].add(...activeLights, scatter);
   const shape = new R.Ball(0.205);
   function free(x: number, z: number, floor: number) {
     if (
@@ -1736,6 +1991,9 @@ export async function make() {
     );
   }
   return {
+    scatter,
+    charts,
+    fixtures,
     groups,
     world,
     free,
